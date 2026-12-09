@@ -1,0 +1,5 @@
+# Set repository maintainers here before enforcing mandatory reviews.
+* @repository-maintainers
+/apps/api/prisma/ @database-reviewers
+/apps/api/src/agents/ @ai-reviewers
+/apps/intelligence/ @ai-reviewers

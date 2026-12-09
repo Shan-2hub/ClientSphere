@@ -1,0 +1,45 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import { randomUUID } from 'node:crypto';
+import pinoHttp from 'pino-http';
+import rateLimit from 'express-rate-limit';
+import swaggerUi from 'swagger-ui-express';
+import { env } from './config';
+import { prisma } from './db';
+import { connection as redisConnection } from './queue';
+import { authRouter } from './routes/auth';
+import { crmRouter } from './routes/crm';
+import { aiRouter } from './routes/ai';
+import { integrationRouter, publicWebhookRouter } from './routes/integrations';
+import { agentRouter } from './routes/agent';
+import { errorHandler, notFound } from './middleware/errors';
+
+const app=express();
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({origin:env.WEB_ORIGIN.split(',').map(v=>v.trim()),credentials:true,methods:['GET','POST','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization','X-Webhook-Secret']}));
+app.use(express.json({limit:'2mb'}));
+app.use((req,res,next)=>{req.requestId=req.header('x-request-id')||randomUUID();res.setHeader('x-request-id',req.requestId);next();});
+app.use(pinoHttp({level:process.env.LOG_LEVEL||'info',redact:['req.headers.authorization','req.headers.cookie','req.body.password','req.body.refreshToken']}));
+const authLimiter=rateLimit({windowMs:15*60*1000,limit:30,standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'RATE_LIMITED',message:'Too many authentication attempts. Try again later.'}}});
+const aiLimiter=rateLimit({windowMs:60*1000,limit:30,standardHeaders:'draft-7',legacyHeaders:false,message:{error:{code:'RATE_LIMITED',message:'AI request limit reached. Try again shortly.'}}});
+app.get('/api/v1/health',async(_req,res)=>{const status:any={status:'ok',database:'ready',redis:'ready',timestamp:new Date().toISOString()};try{await prisma.$queryRaw`SELECT 1`;}catch{status.database='unavailable';status.status='degraded';}try{await redisConnection.ping();}catch{status.redis='unavailable';status.status='degraded';}res.status(status.status==='ok'?200:503).json(status);});
+app.get('/api/v1/ready',async(_req,res)=>{try{await Promise.all([prisma.$queryRaw`SELECT 1`,redisConnection.ping()]);res.json({ready:true,database:'ready',redis:'ready'});}catch{res.status(503).json({ready:false});}});
+const openapi={openapi:'3.0.3',info:{title:'ClientSphere API',version:'1.0.0',description:'Tenant-scoped CRM, pipeline, automation and AI assistant API.'},servers:[{url:'/api/v1'}],components:{securitySchemes:{BearerAuth:{type:'http',scheme:'bearer',bearerFormat:'JWT'}}},security:[{BearerAuth:[]}],paths:{'/auth/signup':{post:{security:[],summary:'Create organization and administrator',responses:{'201':{description:'Created'},'400':{description:'Invalid input'}}}},'/auth/signin':{post:{security:[],summary:'Sign in',responses:{'200':{description:'Authenticated'},'401':{description:'Invalid credentials'}}}},'/leads':{get:{summary:'List authorized leads',responses:{'200':{description:'Paginated leads'}}},post:{summary:'Create lead',responses:{'201':{description:'Created'},'400':{description:'Invalid input'}}}},'/contacts':{get:{summary:'List contacts'},post:{summary:'Create contact with optional company links'}},'/companies':{get:{summary:'List companies'},post:{summary:'Create company'}},'/opportunities':{get:{summary:'List opportunities'},post:{summary:'Create opportunity'}},'/automations':{get:{summary:'List automation rules'},post:{summary:'Create a rule'}},'/forecast':{get:{summary:'Weighted forecast'}},'/ai/assistant':{post:{summary:'Grounded assistant response with source references'}}}};
+app.get('/api/openapi.json',(_req,res)=>res.json(openapi));
+app.use('/api/docs',swaggerUi.serve,swaggerUi.setup(openapi));
+app.use('/api/v1/auth',authLimiter,authRouter);
+app.use('/api/v1/webhooks',publicWebhookRouter);
+app.use('/api/v1',crmRouter);
+app.use('/api/v1/ai',aiLimiter,aiRouter);
+app.use('/api/v1/agent',agentRouter);
+app.use('/api/v1/integrations',integrationRouter);
+app.use(notFound);
+app.use(errorHandler);
+
+const server=app.listen(env.API_PORT,()=>console.log(`ClientSphere API listening on ${env.API_PORT}`));
+async function shutdown(signal:string){console.log(`${signal}: graceful shutdown`);server.close(async()=>{await prisma.$disconnect();process.exit(0);});setTimeout(()=>process.exit(1),10000).unref();}
+process.on('SIGTERM',()=>void shutdown('SIGTERM'));
+process.on('SIGINT',()=>void shutdown('SIGINT'));

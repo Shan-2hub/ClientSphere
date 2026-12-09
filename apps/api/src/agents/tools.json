@@ -1,0 +1,31 @@
+{
+  "version": "clientsphere-tools-v1",
+  "tools": [
+    {
+      "name": "count_open_opportunities",
+      "kind": "read-only",
+      "description": "Count opportunities the authenticated user is permitted to view and calculate the weighted forecast.",
+      "inputSchema": {"type":"object","additionalProperties":false,"properties":{}},
+      "scope": ["opportunities:read"],
+      "timeoutMs": 5000
+    },
+    {
+      "name": "summarize_leads",
+      "kind": "read-only",
+      "description": "Return counts and average score for leads visible to the authenticated user.",
+      "inputSchema": {"type":"object","additionalProperties":false,"properties":{}},
+      "scope": ["leads:read"],
+      "timeoutMs": 5000
+    },
+    {
+      "name": "propose_followup_task",
+      "kind": "write-proposal",
+      "description": "Create a pending approval proposal for a follow-up task associated with a visible lead. Never directly executes the task.",
+      "inputSchema": {"type":"object","additionalProperties":false,"required":["recordId"],"properties":{"recordId":{"type":"string","minLength":1},"taskTitle":{"type":"string","maxLength":180},"taskDescription":{"type":"string","maxLength":2000}}},
+      "scope": ["leads:read", "tasks:propose"],
+      "requiresHumanApproval": true,
+      "timeoutMs": 5000,
+      "idempotency": "user + lead + proposed task title"
+    }
+  ]
+}

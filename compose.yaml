@@ -1,0 +1,101 @@
+name: clientsphere
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-clientsphere}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-clientsphere}
+    volumes: [clientsphere_pg:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-clientsphere} -d ${POSTGRES_DB:-clientsphere}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [private]
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [clientsphere_redis:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks: [private]
+  api:
+    restart: unless-stopped
+    build: ./apps/api
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 768M
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clientsphere}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clientsphere}?schema=public
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3010}
+      INTELLIGENCE_URL: http://intelligence:8000
+    ports: ["4010:4000"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+    networks: [edge, private]
+  web:
+    restart: unless-stopped
+    build:
+      context: ./apps/web
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4010/api/v1}
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 768M
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4010/api/v1}
+    ports: ["3010:3000"]
+    depends_on: [api]
+    networks: [edge]
+  
+  intelligence:
+    restart: unless-stopped
+    build: ./apps/intelligence
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 768M
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-clientsphere}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clientsphere}?schema=public
+      INTELLIGENCE_TOKEN: ${INTELLIGENCE_TOKEN:?Set INTELLIGENCE_TOKEN in .env}
+      AI_ENABLED: ${AI_ENABLED:-false}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+    ports:
+      - "127.0.0.1:8010:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2)"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+    networks: [edge, private]
+
+volumes:
+  clientsphere_pg:
+  clientsphere_redis:
+networks:
+  edge:
+  private:
+    internal: true

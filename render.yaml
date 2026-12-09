@@ -1,0 +1,89 @@
+# ClientSphere Render Blueprint
+# Uses free web/database/cache tiers. The BullMQ worker remains in Docker Compose;
+# Render background workers require a paid instance plan.
+envVarGroups:
+  - name: clientsphere-secrets
+    envVars:
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: INTEGRATION_WEBHOOK_SECRET
+        generateValue: true
+      - key: INTELLIGENCE_TOKEN
+        generateValue: true
+
+services:
+  - type: keyvalue
+    name: clientsphere-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    persistenceMode: off
+    ipAllowList: []
+
+  - type: web
+    name: clientsphere-intelligence
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: apps/intelligence
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: "sh -c 'uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}'"
+    healthCheckPath: /ready
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: clientsphere-db
+          property: connectionString
+      - fromGroup: clientsphere-secrets
+      - key: AI_ENABLED
+        value: "false"
+      - key: AI_PROVIDER
+        value: mock
+
+  - type: web
+    name: clientsphere-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: API_PORT
+        value: "10000"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: clientsphere-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          name: clientsphere-redis
+          type: keyvalue
+          property: connectionString
+      - key: INTELLIGENCE_URL
+        fromService:
+          name: clientsphere-intelligence
+          type: web
+          property: hostport
+      - key: WEB_ORIGIN
+        sync: false
+      - fromGroup: clientsphere-secrets
+      - key: AI_ENABLED
+        value: "false"
+      - key: AI_PROVIDER
+        value: mock
+      - key: LOG_LEVEL
+        value: info
+
+databases:
+  - name: clientsphere-db
+    plan: free
+    region: singapore
+    postgresMajorVersion: "16"
+    databaseName: clientsphere
+    user: clientsphere
+    ipAllowList: []

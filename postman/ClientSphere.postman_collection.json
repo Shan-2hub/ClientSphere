@@ -1,0 +1,45 @@
+{
+  "info": {
+    "name": "ClientSphere CRM API",
+    "description": "Core authentication, CRM, pipeline, import, automation, forecast, AI and agent checks. Use synthetic data only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key":"baseUrl","value":"http://localhost:4010/api/v1"},
+    {"key":"accessToken","value":""},
+    {"key":"organizationSlug","value":""},
+    {"key":"leadId","value":""},
+    {"key":"pipelineId","value":""},
+    {"key":"opportunityId","value":""}
+  ],
+  "item": [
+    {"name":"Authentication","item":[
+      {"name":"Sign up","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"name\": \"Workspace Administrator\",\n  \"email\": \"admin@example.test\",\n  \"password\": \"replace-with-a-strong-12-character-password\",\n  \"organizationName\": \"Example Organization\"\n}"},"url":"{{baseUrl}}/auth/signup"},"event":[{"listen":"test","script":{"exec":["if (pm.response.code === 201) { const body = pm.response.json(); pm.collectionVariables.set('accessToken', body.accessToken); }"]}}]},
+      {"name":"Sign in","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"email\": \"admin@example.test\",\n  \"password\": \"replace-with-a-strong-12-character-password\"\n}"},"url":"{{baseUrl}}/auth/signin"}},
+      {"name":"Current user","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/auth/me"}}
+    ]},
+    {"name":"CRM","item":[
+      {"name":"Create lead","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"firstName\": \"Ada\",\n  \"lastName\": \"Lovelace\",\n  \"email\": \"ada@example.test\",\n  \"companyName\": \"Analytical Engines\",\n  \"source\": \"Referral\",\n  \"consent\": true\n}"},"url":"{{baseUrl}}/leads"},"event":[{"listen":"test","script":{"exec":["if (pm.response.code === 201) pm.collectionVariables.set('leadId', pm.response.json().id);"]}}]},
+      {"name":"List leads","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/leads?page=1&limit=25"}},
+      {"name":"Create company","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"name\": \"Analytical Engines Ltd\",\n  \"industry\": \"Technology\"\n}"},"url":"{{baseUrl}}/companies"}},
+      {"name":"List pipelines","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/pipelines"}},
+      {"name":"Dashboard","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/dashboard"}},
+      {"name":"Forecast","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/forecast"}}
+    ]},
+    {"name":"Imports and automation","item":[
+      {"name":"Import CSV leads","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"csv\": \"firstName,lastName,email,phone,company\\nGrace,Hopper,grace@example.test,5551001,Compiler Co\"\n}"},"url":"{{baseUrl}}/imports/leads"}},
+      {"name":"List automations","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/automations"}},
+      {"name":"Automation executions","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/automations/executions"}}
+    ]},
+    {"name":"AI and agent","item":[
+      {"name":"Assistant","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"message\": \"Summarize my lead records and cite the sources used.\",\n  \"contextType\": \"LEADS\"\n}"},"url":"{{baseUrl}}/ai/assistant"}},
+      {"name":"Available agent tools","request":{"method":"GET","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"}],"url":"{{baseUrl}}/agent/tools"}},
+      {"name":"Run read-only lead summary agent","request":{"method":"POST","header":[{"key":"Authorization","value":"Bearer {{accessToken}}"},{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\n  \"goal\": \"Summarize the leads I am authorized to view\",\n  \"tool\": \"summarize_leads\"\n}"},"url":"{{baseUrl}}/agent/runs"}}
+    ]},
+    {"name":"API documentation and health","item":[
+      {"name":"Health","request":{"method":"GET","url":"{{baseUrl}}/health"}},
+      {"name":"OpenAPI JSON","request":{"method":"GET","url":"http://localhost:4010/api/openapi.json"}},
+      {"name":"Swagger UI","request":{"method":"GET","url":"http://localhost:4010/api/docs"}}
+    ]}
+  ]
+}
