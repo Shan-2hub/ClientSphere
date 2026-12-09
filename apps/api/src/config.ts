@@ -7,7 +7,7 @@ const schema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   WEB_ORIGIN: z.string().default('http://localhost:3010'),
   INTEGRATION_WEBHOOK_SECRET: z.string().min(24),
-  INTELLIGENCE_URL: z.string().url().default('http://localhost:8010'),
+  INTELLIGENCE_URL: z.string().transform(value => /^https?:\\/\\//i.test(value) ? value : `http://${value}`).pipe(z.string().url()).default('http://localhost:8010'),
   INTELLIGENCE_TOKEN: z.string().min(24),
   AI_ENABLED: z.string().default('false'), AI_PROVIDER: z.string().default('mock'),
   AI_MODEL: z.string().optional(), AI_BASE_URL: z.preprocess(value => value === '' ? undefined : value, z.string().url().optional()), AI_API_KEY: z.string().optional(),
