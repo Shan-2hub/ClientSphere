@@ -1,6 +1,6 @@
 # ClientSphere Render Blueprint
-# No Render-managed database/cache: provide dedicated external Neon Postgres
-# and Upstash Redis URLs as manual environment-group values to stay on free tiers.
+# Reuse the existing free Render Postgres and Key Value resources in isolated
+# connection namespaces. Add DATABASE_URL and REDIS_URL to the env group manually.
 envVarGroups:
   - name: clientsphere-secrets
     envVars:
