@@ -7,7 +7,7 @@ import { validateAction } from './safety';
 const connection=new IORedis(process.env.REDIS_URL||'redis://localhost:6379',{maxRetriesPerRequest:null});
 const prisma=new PrismaClient();
 type Payload={executionId:string};
-const queue=new Queue('clientsphere-automation',{connection});
+const queue=new Queue('clientsphere-automation',{connection,prefix:'clientsphere'});
 async function processJob(job:Job<Payload>){
  const execution=await prisma.automationExecution.findUnique({where:{id:job.data.executionId},include:{rule:true}});
  if(!execution||execution.status==='SUCCEEDED')return {skipped:true};
@@ -48,7 +48,7 @@ async function enqueueOverdueTasks(){
   }
  }
 }
-const worker=new Worker<Payload>('clientsphere-automation',processJob,{connection,concurrency:5,limiter:{max:30,duration:60000}});
+const worker=new Worker<Payload>('clientsphere-automation',processJob,{connection,prefix:'clientsphere',concurrency:5,limiter:{max:30,duration:60000}});
 void enqueueOverdueTasks().catch(error=>console.error(JSON.stringify({event:'overdue_scan.failed',message:error.message})));
 const overdueTimer=setInterval(()=>void enqueueOverdueTasks().catch(error=>console.error(JSON.stringify({event:'overdue_scan.failed',message:error.message}))),60000);
 overdueTimer.unref();
