@@ -69,7 +69,8 @@ def db_connection():
     parsed = urlsplit(DATABASE_URL)
     query = [(key, value) for key, value in parse_qsl(parsed.query) if key != "schema"]
     dsn = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query), parsed.fragment))
-    # Keep ClientSphere retrieval isolated when sharing the existing Render database.\n    conn = psycopg.connect(dsn, connect_timeout=4, options="-c search_path=clientsphere")
+    # Keep ClientSphere retrieval isolated when sharing the existing Render database.
+    conn = psycopg.connect(dsn, connect_timeout=4, options="-c search_path=clientsphere")
     try:
         yield conn
     finally:
