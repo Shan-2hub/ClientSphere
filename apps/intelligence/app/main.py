@@ -69,8 +69,12 @@ def db_connection():
     parsed = urlsplit(DATABASE_URL)
     query = [(key, value) for key, value in parse_qsl(parsed.query) if key != "schema"]
     dsn = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query), parsed.fragment))
-    # Keep ClientSphere retrieval isolated when sharing the existing Render database.
-    conn = psycopg.connect(dsn, connect_timeout=4, options="-c search_path=clientsphere")
+    # Match Prisma's schema parameter so local (public) and hosted (clientsphere)
+    # databases keep the same tenant data isolated from other applications.
+    schema_name = dict(parse_qsl(parsed.query)).get("schema", "public")
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", schema_name):
+        raise RuntimeError("Invalid PostgreSQL schema name")
+    conn = psycopg.connect(dsn, connect_timeout=4, options=f"-c search_path={schema_name}")
     try:
         yield conn
     finally:
