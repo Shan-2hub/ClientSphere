@@ -65,10 +65,7 @@ services:
           type: keyvalue
           property: connectionString
       - key: INTELLIGENCE_URL
-        fromService:
-          name: clientsphere-intelligence
-          type: web
-          property: hostport
+        value: http://clientsphere-intelligence:10000
       - key: WEB_ORIGIN
         sync: false
       - fromGroup: clientsphere-secrets
