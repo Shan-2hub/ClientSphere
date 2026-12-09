@@ -1,6 +1,7 @@
 # ClientSphere Render Blueprint
-# Reuse the existing free Render Postgres and Key Value resources in isolated
-# connection namespaces. Add DATABASE_URL and REDIS_URL to the env group manually.
+# Reuse existing free Render Postgres and Key Value resources in isolated
+# namespaces. Free web services cannot receive private-network traffic, so set
+# INTELLIGENCE_URL to the intelligence service's public HTTPS URL after creation.
 envVarGroups:
   - name: clientsphere-secrets
     envVars:
@@ -49,10 +50,7 @@ services:
         value: "10000"
       - fromGroup: clientsphere-secrets
       - key: INTELLIGENCE_URL
-        fromService:
-          name: clientsphere-intelligence
-          type: web
-          property: hostport
+        sync: false
       - key: WEB_ORIGIN
         sync: false
       - key: AI_ENABLED
